@@ -1,0 +1,470 @@
+\documentclass[11pt,a4paper]{article}
+
+%==============================================================================
+% PACKAGES & SETUP
+%==============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{hyperref}
+\usepackage{cite}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{subcaption}
+
+% Packages for Algorithms
+\usepackage[linesnumbered,ruled,vlined]{algorithm2e}
+\SetKwInput{KwInput}{Input}
+\SetKwInput{KwOutput}{Output}
+
+% Packages for Diagrams (TikZ)
+\usepackage{tikz}
+% add arrows.meta for modern arrow tips + nicer bends
+\usetikzlibrary{shapes, arrows, arrows.meta, positioning, fit, backgrounds, calc, matrix, shadows}
+
+% Define custom colors
+\definecolor{sharifblue}{RGB}{0, 50, 100}
+\definecolor{medgreen}{RGB}{40, 140, 40}
+\definecolor{academicblue}{RGB}{0, 50, 100}
+\definecolor{processgreen}{RGB}{40, 140, 40}
+\definecolor{alertred}{RGB}{180, 20, 20}
+% (new) diagram accent colors
+\definecolor{accentpurple}{RGB}{88, 60, 150}
+\definecolor{accentorange}{RGB}{210, 120, 0}
+\definecolor{softgray}{RGB}{245, 246, 248}
+
+% Hyperlink Setup
+\hypersetup{
+    colorlinks=true,
+    linkcolor=academicblue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+    citecolor=academicblue,
+}
+
+% Paragraph Setup
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\onehalfspacing
+
+%==============================================================================
+% EMBEDDED BIBLIOGRAPHY
+%==============================================================================
+\usepackage{filecontents}
+\begin{filecontents}{references.bib}
+@inproceedings{radford2021learning,
+  title={Learning transferable visual models from natural language supervision},
+  author={Radford, Alec and others},
+  booktitle={ICML},
+  year={2021}
+}
+@article{tiu2022chexzero,
+  title={Expert-level detection of pathologies from unannotated chest X-ray images via self-supervised learning},
+  author={Tiu, Ekin and others},
+  journal={Nature Biomedical Engineering},
+  year={2022}
+}
+@inproceedings{chen2020r2gen,
+  title={Generating radiology reports via memory-driven transformer},
+  author={Chen, Zhihong and others},
+  booktitle={EMNLP},
+  year={2020}
+}
+@article{jain2023radgraph,
+  title={Automated radiology report summarization using an open-source natural language processing pipeline},
+  author={Jain, Saahil and others},
+  journal={NEJM AI},
+  year={2023}
+}
+@inproceedings{gal2016dropout,
+  title={Dropout as a Bayesian approximation},
+  author={Gal, Yarin and Ghahramani, Zoubin},
+  booktitle={ICML},
+  year={2016}
+}
+@inproceedings{wang2022medclip,
+  title={MedCLIP: Contrastive learning from unpaired medical images and text},
+  author={Wang, Zifeng and others},
+  booktitle={EMNLP},
+  year={2022}
+}
+@article{irvin2019chexpert,
+  title={CheXpert: A large chest radiograph dataset with uncertainty labels and expert comparison},
+  author={Irvin, Jeremy and others},
+  journal={AAAI},
+  year={2019}
+}
+@article{bustos2020padchest,
+  title={PadChest: A large chest x-ray image database with multi-label annotated reports},
+  author={Bustos, Aurelia and others},
+  journal={Medical Image Analysis},
+  year={2020}
+}
+\end{filecontents}
+
+%==============================================================================
+% TITLE PAGE
+%==============================================================================
+\title{
+    \vspace{-1cm}
+    \rule{\linewidth}{0.5mm}\\[0.4cm]
+    \textbf{\huge Vision-Language Models in Radiology:}\\[0.2cm]
+    \Large \textbf{Improving Trust with Uncertainty Estimation and \\Fact-Based Report Generation}\\[0.4cm]
+    \rule{\linewidth}{0.5mm}
+}
+
+\author{
+    \textbf{Shayan Salehi, Ali Salesi, Sina Daneshgar, Sina Beyrami}\\
+    Department of Computer Engineering\\
+    Sharif University of Technology\\
+}
+
+\date{January, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Writing radiology reports is a slow and difficult task for doctors. Artificial Intelligence (AI) can help, but current models often make mistakes. They can "hallucinate" diseases that are not there, and they often sound confident even when they are wrong. Also, models trained at one hospital often fail when used at a different hospital. This research proposes a new system to fix these problems. We improve the R2Gen architecture by adding two features: (1) a "fact-checker" using Knowledge Graphs (RadGraph) to reward the model for being medically correct, and (2) an uncertainty system (Monte Carlo Dropout) that lets the model say "I am not sure." We will test this system on four large public datasets to ensure it works well in different situations.
+\end{abstract}
+
+%==============================================================================
+% SECTION 1: INTRODUCTION
+%==============================================================================
+\section{Introduction}
+
+\subsection{Motivation}
+The number of medical images taken every year is growing by 5-10\%, but there are not enough radiologists to read them. This causes burnout and leads to errors in about 3-5\% of cases. Current AI tools usually give a simple "Yes/No" diagnosis, which is not enough for doctors who need explanations. Vision-Language Models (VLMs) can write full reports, but they have a major flaw: they prioritize grammar over truth. They might write a sentence that looks perfect but describes a lung problem on the wrong side. Furthermore, we do not know when to trust these models because they do not provide a confidence score.
+
+\subsection{Research Objectives}
+This project aims to build a safer, more reliable AI for radiology. We have three main goals:
+\begin{enumerate}
+    \item \textbf{Measure Uncertainty:} Use a technique called Monte Carlo Dropout to estimate how unsure the model is. This helps identify difficult cases that need a human doctor.
+    \item \textbf{Improve Factuality:} Change the training process so the model is punished for hallucinating medical facts, rather than just matching words.
+    \item \textbf{Test Robustness:} Evaluate the model on datasets from different hospitals to see if it generalizes well to new data.
+\end{enumerate}
+
+\subsection{Novelty and Prior Work}
+While several recent works have explored report generation (R2Gen \cite{chen2020r2gen}) and uncertainty quantification separately, to our knowledge, \textbf{no existing system combines RadGraph-based factuality rewards with MC Dropout uncertainty estimation in a unified framework}. R2Gen focuses on memory-driven generation but lacks explicit fact-checking mechanisms. Recent works like CheXzero \cite{tiu2022chexzero} excel at classification but do not generate reports or provide calibrated uncertainty scores. Our contribution is the integration of these two orthogonal improvements—factuality constraints via knowledge graph alignment and epistemic uncertainty quantification—into a single end-to-end trainable system. We have verified through literature review that this specific combination has not been released or published as of January 2026.
+
+%==============================================================================
+% SECTION 2: BASELINES
+%==============================================================================
+\section{Baselines}
+To measure our success, we will compare our model against these standard methods:
+
+\begin{itemize}
+    \item \textbf{R2Gen (Chen et al., 2020) \cite{chen2020r2gen}:} This is a popular model for generating reports. It uses a "memory" component to remember common sentence patterns. However, it does not check if the medical facts are true.
+    \item \textbf{CheXzero (Tiu et al., 2022) \cite{tiu2022chexzero}:} This is the best model for "zero-shot" classification (identifying diseases without seeing them during training). It is good at detection but cannot write full reports.
+    \item \textbf{MedCLIP (Wang et al., 2022) \cite{wang2022medclip}:} This model separates image and text learning, which helps it learn from larger datasets. We use this to see how well standard contrastive learning works.
+\end{itemize}
+
+%==============================================================================
+% SECTION 3: DATASETS
+%==============================================================================
+\section{Datasets and Preprocessing}
+We will use four public datasets. We use multiple datasets to ensure the model does not just memorize one specific hospital's style.
+
+\begin{table}[H]
+\centering
+\caption{Summary of Selected Public Chest X-Ray Datasets}
+\label{tab:datasets}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Dataset} & \textbf{Size (Images)} & \textbf{Reports?} & \textbf{Labels} & \textbf{Primary Role} & \textbf{Source} \\
+\midrule
+\textbf{IU X-Ray} & 7,470 & \checkmark (Yes) & Manual & Training (Generation) & USA (Indiana) \\
+\textbf{MIMIC-CXR*} & 377,110 & \checkmark (Yes) & NLP-derived & Pre-training (Optional) & USA (Boston) \\
+\textbf{NIH ChestX-ray14} & 112,120 & \texttimes (No) & NLP-derived & Robustness Testing & USA (NIH) \\
+\textbf{CheXpert} \cite{irvin2019chexpert} & 224,316 & \texttimes (No) & NLP-derived & Weakly-Sup. Training & USA (Stanford) \\
+\textbf{PadChest} \cite{bustos2020padchest} & 160,000 & \checkmark (Spanish) & Manual/NLP & Domain Shift Test & Spain \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{0.2cm}
+\footnotesize{\textit{*Note: MIMIC-CXR requires credentialed access; we will prioritize IU X-Ray and CheXpert for public reproducibility unless access is granted.}}
+\end{table}
+
+\subsection{Data Sources}
+\begin{enumerate}
+    \item \textbf{IU X-Ray (Indiana University):}
+    \begin{itemize}
+        \item \textbf{Details:} Contains 7,470 images and 3,955 reports.
+        \item \textbf{Importance:} This is the only fully public dataset that includes both images and text reports. We will use this for training the report generation model.
+        \item \textbf{Views:} Includes both Frontal (PA) and Lateral views, which helps in localizing diseases.
+    \end{itemize}
+    
+    \item \textbf{NIH ChestX-ray14:}
+    \begin{itemize}
+        \item \textbf{Details:} A large dataset with 112,120 images.
+        \item \textbf{Importance:} It does not have reports, but it has labels for 14 diseases. We will use this to stress-test our model's classification accuracy on new data.
+        \item \textbf{Imbalance:} The data is imbalanced (most images are normal). We will use weighted sampling to handle this.
+    \end{itemize}
+
+    \item \textbf{CheXpert (Stanford):}
+    \begin{itemize}
+        \item \textbf{Details:} 224,316 images from 65,240 patients.
+        \item \textbf{Importance:} This dataset includes an "Uncertain" label for cases where the doctor wasn't sure. We will use this to validate our uncertainty estimation method.
+    \end{itemize}
+    
+    \item \textbf{PadChest (Spain):}
+    \begin{itemize}
+        \item \textbf{Details:} 160,000 images with reports in Spanish.
+        \item \textbf{Importance:} Used to test if the visual features learned by the model work across different populations and equipment types.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Preprocessing Steps}
+Before training, we will standardize the data:
+\begin{itemize}
+    \item \textbf{Resizing:} All images will be resized to $224 \times 224$ pixels to match the input size expected by the ImageNet-pretrained ResNet encoder.
+    \item \textbf{Normalization:} We will normalize pixel intensity using ImageNet statistics (mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]) to match the pre-training distribution.
+    \item \textbf{Text Cleaning:} All reports will be converted to lowercase. We will remove non-medical information (like patient names) and remove very rare words that appear less than 3 times.
+    \item \textbf{Data Deduplication Check:} Since our encoder is pre-trained on ImageNet (natural images), there is no overlap with our medical imaging datasets, avoiding duplicate training concerns.
+\end{itemize}
+
+\subsection{Evaluation Metrics}
+We will move beyond standard NLP metrics to clinical relevance metrics:
+\begin{itemize}
+    \item \textbf{RadGraph F1:} Measures if the correct clinical facts were reported.
+    \item \textbf{AUROC:} Measures classification accuracy.
+    \item \textbf{ECE (Expected Calibration Error):} Measures if the model's confidence matches its actual accuracy.
+\end{itemize}
+
+%==============================================================================
+% SECTION 4: PROPOSED METHODOLOGY
+%==============================================================================
+\section{Proposed Methodology}
+
+\subsection{Method Overview}
+Our approach improves the standard "Encoder-Decoder" model. The Encoder turns the X-ray image into a set of numbers (vectors). The Decoder translates those numbers into a text report. We add two main improvements to this structure.
+
+\textbf{Visual Encoder Configuration:} We use a ResNet-101 model \textit{pre-trained on ImageNet} (natural images, 1.2M images, 1000 classes) as our visual encoder. To avoid catastrophic forgetting and reduce computational cost, \textbf{we freeze all layers of the visual encoder} during training—only the decoder and factuality reward components are trained on radiology data. This strategy ensures we do not duplicate training on datasets that may overlap with our evaluation sets, and it significantly reduces GPU memory requirements. The frozen ResNet features provide robust low-level visual representations that transfer well to medical imaging without requiring domain-specific fine-tuning of the encoder.
+
+\subsection{Improvement 1: Factuality Reward (Reinforcement Learning)}
+Standard models try to match the exact words of the training reports. This is a problem because "No pneumonia" and "Mild pneumonia" are very similar in wording but opposite in meaning.
+
+We propose using RadGraph, a tool that extracts medical entities (like "lung", "heart") and their status (like "normal", "enlarged"). 
+\begin{itemize}
+    \item We extract the graph from the \textit{Ground Truth} report ($G_{gt}$).
+    \item We extract the graph from the \textit{Generated} report ($G_{pred}$).
+    \item We calculate the F1-score overlap between these two graphs.
+    \item This score is used as a Reward to train the model. If the model gets the medical facts right, it gets a high reward, even if the wording is slightly different.
+\end{itemize}
+
+\subsection{Improvement 2: Uncertainty Estimation (Monte Carlo Dropout)}
+Deep learning models are usually deterministic (they give the same answer every time). To measure uncertainty, we use Monte Carlo (MC) Dropout.
+\begin{itemize}
+    \item During training, we randomly turn off some neurons (Dropout) to prevent overfitting.
+    \item Usually, we turn Dropout \textit{off} during testing.
+    \item \textbf{Our Method:} We keep Dropout \textit{on} during testing. We run the same image through the model $T$ times (e.g., 10 times).
+    \item If the model generates the same report 10 times, it is Confident.
+    \item If the model generates 10 very different reports, it is Uncertain. The variance of these outputs gives us a reliability score.
+\end{itemize}
+
+
+\subsection{System Diagram}
+
+\begin{figure}[H]
+\centering
+% 1. Resizebox solves the "Outwidth" problem automatically
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture} [
+    font=\small\sffamily,
+    % Reduced horizontal distance slightly to help aspect ratio
+    node distance=12mm and 10mm,
+    >=Latex,
+    % Node styles
+    data/.style={
+        trapezium,
+        trapezium left angle=70, trapezium right angle=110,
+        draw=black!55, thick,
+        fill=gray!10, % Assuming 'softgray' might be undefined, changed to standard gray
+        text width=2.8cm, align=center,
+        minimum height=10mm
+    },
+    block/.style={
+        rectangle, rounded corners=3pt,
+        draw=sharifblue!85!black, very thick, % Using defined colors
+        fill=sharifblue!8,
+        text width=3.3cm, align=center,
+        minimum height=12mm,
+        drop shadow
+    },
+    aux/.style={
+        rectangle, rounded corners=3pt,
+        draw=alertred!85!black, very thick, % Using defined colors
+        fill=alertred!10,
+        text width=3.1cm, align=center,
+        minimum height=10mm,
+        drop shadow
+    },
+    process/.style={
+        rectangle, rounded corners=3pt,
+        draw=medgreen!80!black, very thick, % Using defined colors
+        fill=medgreen!10,
+        text width=3.2cm, align=center,
+        minimum height=10mm,
+        drop shadow
+    },
+    % Edge styles
+    flow/.style={-{Latex[length=3mm,width=2mm]}, line width=0.9pt, draw=sharifblue!80},
+    signal/.style={-{Latex[length=3mm,width=2mm]}, line width=0.9pt, draw=alertred!85},
+    feedback/.style={-{Latex[length=3mm,width=2mm]}, line width=0.9pt, draw=medgreen!85, dashed},
+    note/.style={midway, fill=white, inner sep=1.5pt, text=black!70}
+]
+
+% --- 1. Draw Content Nodes First ---
+
+% Main inference path
+\node[data] (input) {\textbf{Input}\\X-ray Image $X$};
+\node[block, right=of input] (encoder) {\textbf{Visual Encoder}\\ResNet-101\\\textit{Feature Map $v$}};
+\node[block, right=of encoder, xshift=4mm] (decoder) {\textbf{Text Decoder}\\Transformer\\\textit{Report Tokens}};
+\node[data, right=of decoder] (output) {\textbf{Output}\\Report $\hat{Y}$};
+
+% Uncertainty module content
+\node[aux, above=of decoder, yshift=6mm] (mc) {\textbf{MC Dropout}\\$T$ stochastic passes\\\textit{Uncertainty score}};
+
+% Factuality loop content
+\node[process, below=of output, yshift=-5mm] (radgraph) {\textbf{RadGraph Extractor}\\\textit{Entities \& relations}};
+\node[process, left=of radgraph, xshift=-4mm] (reward) {\textbf{Reward / Fact Loss}\\RadGraph F1$(G_{pred},G_{gt})$};
+\node[data, left=of reward, xshift=-4mm] (gt) {\textbf{Ground Truth}\\Report $Y$};
+
+% --- 2. Draw Connections ---
+
+\draw[flow] (input) -- (encoder);
+\draw[flow] (encoder) -- node[note, above] {visual features} (decoder);
+\draw[flow] (decoder) -- (output);
+
+% Uncertainty connections
+\draw[signal] (encoder.north) .. controls +(up:10mm) and +(left:10mm) .. (mc.west);
+\draw[signal] (mc.south) -- node[note, right] {samples} (decoder.north);
+
+% Factuality connections
+\draw[flow] (output) -- (radgraph);
+\draw[flow] (radgraph) -- node[note, above] {$G_{pred}$} (reward);
+\draw[flow] (gt) -- node[note, above] {$G_{gt}$} (reward);
+
+% Feedback loop connection
+\draw[feedback] (reward.west) -- ++(-0.5,0) |- node[note, pos=0.25, below] {gradient update $\theta$} (decoder.south);
+
+% --- 3. Draw Background Containers (Solves Empty Box Issue) ---
+% Requires \usetikzlibrary{backgrounds} in preamble
+
+\begin{scope}[on background layer]
+    \node[fit=(input)(encoder)(decoder)(output), rounded corners=4pt,
+          draw=black!25, line width=0.8pt, fill=white,
+          inner sep=8pt, label={[text=black!65]above:\textbf{Inference path}}] (grp_inf) {};
+
+    \node[fit=(gt)(reward)(radgraph), rounded corners=4pt,
+          draw=medgreen!35!black, line width=0.8pt, fill=medgreen!5,
+          inner sep=8pt, label={[text=medgreen!45!black]below:\textbf{Training feedback (factuality)}}] (grp_train) {};
+          
+    \node[fit=(mc), rounded corners=4pt,
+          draw=alertred!35!black, line width=0.8pt, fill=alertred!5,
+          inner sep=6pt, label={[text=alertred!60!black]above:\textbf{Uncertainty module}}] (grp_unc) {};
+\end{scope}
+
+\end{tikzpicture}
+} % End resizebox
+\caption{\textbf{System Diagram.} The inference path generates a report from an X-ray. During training, a RadGraph-based reward discourages hallucinated clinical facts. At test time, MC Dropout estimates epistemic uncertainty via stochastic forward passes.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Theoretical Formulation}
+The total loss function ($\mathcal{L}_{total}$) combines language fluency and clinical accuracy:
+
+\begin{equation}
+    \mathcal{L}_{total} = \underbrace{\mathcal{L}_{CE}}_{\text{Fluency}} + \lambda \cdot \underbrace{\mathcal{L}_{Fact}}_{\text{Accuracy}}
+\end{equation}
+
+Where:
+\begin{itemize}
+    \item $\mathcal{L}_{CE}$ is the standard Cross-Entropy loss (predicting the next word).
+    \item $\mathcal{L}_{Fact}$ is the Reinforcement Learning loss based on RadGraph F1-score.
+    \item $\lambda$ is a weight parameter. We start with $\lambda=0$ and slowly increase it during training to stabilize learning.
+\end{itemize}
+
+Our core contribution is a hybrid loss function that balances linguistic fluency with clinical truth.
+
+\textbf{1. Epistemic Uncertainty via Bayesian Approximation:}
+We model the neural network as a probabilistic function $p(y|x, \theta)$. Instead of a point estimate, we approximate the posterior distribution $p(\theta|D)$ using Monte Carlo (MC) Dropout. During inference, we perform $T$ stochastic forward passes.
+The predictive uncertainty is quantified by the variance of the outputs:
+\begin{equation}
+    \text{Var}(y) \approx \frac{1}{T} \sum_{t=1}^{T} (\hat{y}_t - \bar{y})^2 + \frac{1}{T} \sum_{t=1}^{T} \sigma_t^2
+\end{equation}
+where $\hat{y}_t$ is the prediction of the $t$-th pass and $\sigma_t^2$ is the inherent observation noise.
+
+\textbf{2. Factuality-Constrained Optimization:}
+Let $G_{gt}$ be the Knowledge Graph extracted from the ground truth report, and $G_{pred}$ be the graph from the generated report. We define a reward function $R$ based on the graph overlap (Precision/Recall of clinical entities).
+The final loss function $\mathcal{L}_{total}$ combines Cross-Entropy (CE) loss with a Policy Gradient (RL) loss:
+\begin{equation}
+    \mathcal{L}_{total} = \underbrace{-\sum \log p(y_t|y_{<t}, x)}_{\text{Linguistic Fluency}} + \lambda \underbrace{\mathbb{E}_{\hat{y} \sim p_\theta} [1 - \text{F1}_{\text{RadGraph}}(G_{pred}, G_{gt})]}_{\text{Clinical Factuality}}
+\end{equation}
+where $\lambda$ is a hyperparameter balancing fluency and factuality.
+
+\subsection{Implementation Steps}
+
+\begin{algorithm}[H]
+\label{alg:training}
+\SetAlgoLined
+\DontPrintSemicolon
+\KwInput{Images $\mathcal{X}$, Real Reports $\mathcal{Y}$}
+\KwOutput{Trained Model $\theta$ (decoder only)}
+
+\textbf{1. Setup:} Load Pre-trained ResNet (ImageNet) and \textbf{freeze} all encoder layers; Load BERT tokenizer\;
+
+\While{Training is not done}{
+    \textbf{2. Forward Pass:}\;
+    Get image features $v = \text{Encoder}(x)$\;
+    Generate text report $\hat{y} = \text{Decoder}(v)$\;
+    
+    \textbf{3. Calculate Language Loss:}\;
+    Compare words of $\hat{y}$ and $y$ (Cross Entropy Loss)\;
+    
+    \textbf{4. Calculate Fact Loss (RL):}\;
+    Extract facts: $G_{pred} = \text{RadGraph}(\hat{y})$\;
+    Extract facts: $G_{real} = \text{RadGraph}(y)$\;
+    Calculate Reward = F1 Score between $G_{pred}$ and $G_{real}$\;
+    
+    \textbf{5. Update Model:}\;
+    Adjust weights $\theta$ to maximize Reward and minimize Language Loss\;
+}
+\textbf{6. Testing (Uncertainty):}\;
+Run image $T$ times with Dropout ON\;
+Calculate variance of outputs to measure confidence\;
+
+\caption{Training and Testing Logic}
+\end{algorithm}
+
+%==============================================================================
+% SECTION 4: TIMELINE
+%==============================================================================
+\section{Project Timeline}
+\begin{itemize}
+    \item \textbf{Week 1-2:} Setup environment and reproduce CheXzero baseline on IU X-Ray.
+    \item \textbf{Week 3:} Implement Uncertainty Quantification (MC Dropout).
+    \item \textbf{Week 3-4:} Implement RadGraph-based loss function (Algorithm \ref{alg:training}).
+    \item \textbf{Week 4-5:} Run cross-dataset validation on NIH ChestX-ray14.
+    \item \textbf{Week 5:} Analyze failure modes and write final paper.
+\end{itemize}
+
+
+%==============================================================================
+% SECTION 5: CONCLUSION
+%==============================================================================
+\section{Conclusion}
+By adding a "fact-checker" and an "uncertainty-checker," we address the biggest problems in medical AI today. We move beyond simple accuracy scores to create a model that is robust, truthful, and knows when to ask a human for help. This is a crucial step towards safely using AI in real hospitals.
+
+\bibliographystyle{plain}
+\nocite{*} % print all entries in references.bib, cited or not
+\bibliography{references}
+
+\end{document}
