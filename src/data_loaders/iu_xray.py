@@ -172,7 +172,11 @@ class IUXrayDataset(Dataset):
         return samples
 
     def _parse_image_uris(self, xml_path: Path) -> list[str]:
+<<<<<<< HEAD
+        """Return the list of image filenames declared in a study XML.
+=======
         """Return image filenames declared in a study XML.
+>>>>>>> de376ae40b4709a9e8c3e0a066da77a3de71e06d
 
         Handles two ``<parentImage>`` formats found in the IU X-Ray release:
 

@@ -1,7 +1,11 @@
 from torchvision import transforms
 
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
+<<<<<<< HEAD
+IMAGENET_STD = [0.229, 0.224, 0.225]
+=======
 IMAGENET_STD  = [0.229, 0.224, 0.225]
+>>>>>>> de376ae40b4709a9e8c3e0a066da77a3de71e06d
 
 
 def get_train_transforms(image_size: int = 320) -> transforms.Compose:
@@ -20,7 +24,15 @@ def get_train_transforms(image_size: int = 320) -> transforms.Compose:
 def get_val_transforms(image_size: int = 320) -> transforms.Compose:
     return transforms.Compose([
         transforms.Grayscale(num_output_channels=3),
+<<<<<<< HEAD
+        transforms.Resize(image_size),
+        transforms.CenterCrop(image_size),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
+    ])
+=======
         transforms.Resize((image_size, image_size)),  # tuple → exact H×W, drop CenterCrop
         transforms.ToTensor(),
         transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
     ])
+>>>>>>> de376ae40b4709a9e8c3e0a066da77a3de71e06d
